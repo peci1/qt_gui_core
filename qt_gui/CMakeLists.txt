@@ -17,6 +17,11 @@ if(BUILD_TESTING)
   # ament's copyright tests
   set(ament_cmake_copyright_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_main_window test/test_main_window.py
+    ENV QT_QPA_PLATFORM=offscreen
+    TIMEOUT 90)
 endif()
 
 ament_package()

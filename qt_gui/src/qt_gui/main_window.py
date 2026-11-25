@@ -28,7 +28,7 @@
 # ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-from python_qt_binding.QtCore import qDebug, QRect, Qt, Signal
+from python_qt_binding.QtCore import qDebug, QRect, Qt, qWarning, Signal
 from python_qt_binding.QtGui import QFont
 from python_qt_binding.QtWidgets import QTextBrowser, QToolBar
 
@@ -148,7 +148,9 @@ class MainWindow(DockableMainWindow):
                             Qt.RightToolBarArea,
                             Qt.TopToolBarArea,
                             Qt.BottomToolBarArea]:
-                    toolbar_settings.set_value(toolbar.objectName(), area)
+                    # store the area as a plain integer since the enum
+                    # representation depends on the Qt binding
+                    toolbar_settings.set_value(toolbar.objectName(), int(area))
 
     def _restore_state_from_perspective(self):
         if self._settings.contains('state'):
@@ -158,10 +160,31 @@ class MainWindow(DockableMainWindow):
             for toolbar in self.findChildren(QToolBar):
                 if not toolbar.objectName():
                     continue
-                area = Qt.ToolBarArea(
-                    int(toolbar_settings.value(toolbar.objectName(), Qt.NoToolBarArea)))
+                area = self._get_stored_toolbar_area(toolbar_settings, toolbar.objectName())
                 if area in [Qt.LeftToolBarArea,
                             Qt.RightToolBarArea,
                             Qt.TopToolBarArea,
                             Qt.BottomToolBarArea]:
                     self.addToolBar(area, toolbar)
+
+    @staticmethod
+    def _get_stored_toolbar_area(toolbar_settings, object_name):
+        """
+        Get the area of a toolbar from the settings.
+
+        The stored value may not be convertible to an integer, e.g. when the
+        settings have been written by a Qt binding which serialized the
+        toolbar area as a variant not understood here. Then the toolbar is
+        left untouched instead of raising an exception.
+
+        :param toolbar_settings: settings containing the toolbar areas
+        :param object_name: object name of the toolbar
+        :return: area of the toolbar, ''Qt.ToolBarArea''
+        """
+        value = toolbar_settings.value(object_name, Qt.NoToolBarArea)
+        try:
+            return Qt.ToolBarArea(int(value))
+        except (TypeError, ValueError):
+            qWarning('MainWindow._get_stored_toolbar_area(): '
+                     "cannot restore toolbar area of '%s'" % object_name)
+            return Qt.NoToolBarArea
